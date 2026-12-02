@@ -172,3 +172,25 @@
 * **Why `sub4` (`0.80500`) Still Outperformed `sub6` (`0.80336`):**
   1. **Feature Collinearity & Sparse Bins:** One-hot encoding `CabinRegion` (`CabinNum // 300`) and adding 19 overlapping spend transformations diluted random feature subsampling in `RandomForest`/`ExtraTrees` and introduced sparse hull bins.
   2. **Loss of Safe Group Aggregates:** Dropping `GroupMeanSpend` and `GroupCryoRate` removed useful group context, while stacking weaker base models (`RF`: `0.80421`, `MLP`: `0.80456`) pulled down the strong solo `HistGradientBoosting` model (`0.81548`).
+
+  ---
+
+## Submission 7 (`sub7`): Pruned Domain Features & 10-Fold `StratifiedGroupKFold` Multi-Colsample Blend
+
+* **Submission File:** `naela-pruned-10fold-sub7.csv`
+* **Script:** `src/sub7_pruned_10fold_gbdt.py`
+* **Model Families Combined:**
+  1. **`HistGradientBoosting` (`max_features=0.75`, `L2=2.5`, `max_leaf_nodes=23`):** `45%` weight (`0.81387` 10-fold GroupCV)
+  2. **`HistGradientBoosting` (`max_features=0.85`, `L2=1.0`, `max_leaf_nodes=31`):** `35%` weight (`0.81456` 10-fold GroupCV)
+  3. **`ExtraTreesClassifier` (`n_estimators=600`, `max_depth=16`):** `20%` weight (`0.80778` 10-fold GroupCV)
+* **Scores:**
+  * **10-Fold Leak-Free `StratifiedGroupKFold` CV (`t=0.500`):** `0.81514` (`+0.00196` vs. `sub6` stacker)
+  * **Kaggle Public Leaderboard:** `0.80570` (`+0.00234` vs. `sub6`, `+0.00070` vs. `sub4`, `+0.00421` vs. `sub1` baseline)
+
+### 1. Why I Chose This Architecture
+* **Feature Pruning:** Removed sparse `CabinRegion` bins, collinear spend contrast ratios, noisy `VIP` indicators, and memorizable raw `Group` integer IDs while preserving high-signal log-transformed directional spending (`Log_NegSpend`, `Log_PosSpend`) and group-level aggregates (`GroupMeanSpend`, `GroupCryoRate`).
+* **Feature-Subsampled Boosting (`max_features < 1.0`):** Introduced column subsampling (`0.75` and `0.85`) into `HistGradientBoostingClassifier` alongside `ExtraTreesClassifier` across 10 leak-free group folds (`90%` of travel groups per training split) with the classification threshold locked at `0.500`.
+
+### 2. Key Observations & What I Learned
+* **Leak-Free Validation Alignment:** Unlike `sub5` (where `0.81514` CV was inflated by random-split family leakage and threshold tuning), achieving `0.81514` on 10-fold `StratifiedGroupKFold` at `t=0.500` translated directly into a new personal best on the Kaggle Public Leaderboard (`0.80570`).
+* **Pruned Signal Over Complex Stacking:** Dropping weak/noisy base models (`MLP`, `RandomForest`) and sparse bins in favor of regularized, column-subsampled GBDTs + `ExtraTrees` produced cleaner generalization than the Level-2 logistic meta-stacker (`sub6`: `0.80336`).
