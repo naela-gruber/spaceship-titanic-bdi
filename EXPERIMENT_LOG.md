@@ -151,3 +151,24 @@
   1. **Post-Hoc Threshold Overfitting:** Grid-searching the probability threshold up to `0.530` on out-of-fold predictions overfit the training distribution and misclassified borderline positive passengers in the balanced (`50.36% / 49.64%`) test set.
   2. **Group Leakage in Random `StratifiedKFold`:** Adding group-contrast features (`SpendDiffFromGroup`, `AgeDiffFromGroup`) alongside raw `Group` IDs enabled trees to exploit shared family membership across random train/validation splits that do not exist for unseen test groups.
 * **Next Step (`sub6`):** Replace random `StratifiedKFold` with leak-free `StratifiedGroupKFold(groups=Group)` so travel groups stay intact, drop raw `Group` IDs and noisy `VIP` flags, keep the classification threshold fixed at `0.500`, and train a regularized Level-2 `LogisticRegression` meta-stacker.
+
+---
+
+## Submission 6 (`sub6`): Leak-Free `StratifiedGroupKFold` & Level-2 Meta-Stacker
+
+* **Submission File:** `naela-groupcv-stack-sub6.csv`
+* **Script:** `src/sub6_groupcv_stacking.py`
+* **Model Families Combined:** Level-2 `LogisticRegression(C=0.5)` meta-stacker over out-of-fold probabilities from `HistGradientBoosting` (`0.81548`), `ExtraTrees` (`0.81031`), `RandomForest` (`0.80421`), and `MLPClassifier` (`0.80456`)
+* **Scores:**
+  * **Leak-Free 5-Fold `StratifiedGroupKFold` CV (`t=0.500`):** `0.81318` (Solo `HGB`: `0.81548`)
+  * **Kaggle Public Leaderboard:** `0.80336` (`+0.00257` recovery vs. `sub5`, `-0.00164` vs. `sub4`)
+
+### 1. Why I Chose This Experiment
+* **Eliminating Family Split Leakage:** Replaced random `StratifiedKFold` with `StratifiedGroupKFold(groups=Group)` so entire travel parties remain strictly in either training or validation folds, aligning local CV with unseen test groups.
+* **Removing Overfitting Levers:** Dropped raw `Group` integer IDs, removed noisy `VIP` indicators, and fixed the decision threshold at `0.500` to eliminate post-hoc cutoff overfitting seen in `sub5`.
+
+### 2. Key Observations & Why `sub5`/`sub6` Trailed `sub4` (`0.80500`)
+* **Recovery vs. `sub5` (`0.80079` $\rightarrow$ `0.80336`):** Fixing the threshold at `0.500` and removing raw `Group` ID memorization recovered `+0.00257` on the public leaderboard.
+* **Why `sub4` (`0.80500`) Still Outperformed `sub6` (`0.80336`):**
+  1. **Feature Collinearity & Sparse Bins:** One-hot encoding `CabinRegion` (`CabinNum // 300`) and adding 19 overlapping spend transformations diluted random feature subsampling in `RandomForest`/`ExtraTrees` and introduced sparse hull bins.
+  2. **Loss of Safe Group Aggregates:** Dropping `GroupMeanSpend` and `GroupCryoRate` removed useful group context, while stacking weaker base models (`RF`: `0.80421`, `MLP`: `0.80456`) pulled down the strong solo `HistGradientBoosting` model (`0.81548`).
