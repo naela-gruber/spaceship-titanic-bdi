@@ -194,3 +194,41 @@
 ### 2. Key Observations & What I Learned
 * **Leak-Free Validation Alignment:** Unlike `sub5` (where `0.81514` CV was inflated by random-split family leakage and threshold tuning), achieving `0.81514` on 10-fold `StratifiedGroupKFold` at `t=0.500` translated directly into a new personal best on the Kaggle Public Leaderboard (`0.80570`).
 * **Pruned Signal Over Complex Stacking:** Dropping weak/noisy base models (`MLP`, `RandomForest`) and sparse bins in favor of regularized, column-subsampled GBDTs + `ExtraTrees` produced cleaner generalization than the Level-2 logistic meta-stacker (`sub6`: `0.80336`).
+
+
+---
+
+## Submission 8 (`sub8`): Pre-Imputation Missingness Indicators & Multi-Seed 10-Fold `StratifiedGroupKFold` Blend
+
+* **Submission File:** `naela-multiseed-missingness-sub8.csv`
+* **Script:** `src/sub8_monotonic_multiseed.py`
+* **Model Families Combined (3 Seeds $\times$ 10 Group Folds = 90 Models):**
+  1. **`HistGradientBoosting` (`max_leaf_nodes=31`, `max_features=0.85`, `L2=1.0`):** `45%` weight (`0.81571` 10-fold GroupCV)
+  2. **`HistGradientBoosting` (`max_leaf_nodes=23`, `max_features=0.75`, `L2=2.5`):** `35%` weight (`0.81491` 10-fold GroupCV)
+  3. **`ExtraTreesClassifier` (`n_estimators=500`, `max_depth=16`):** `20%` weight (`0.80801` 10-fold GroupCV)
+* **Scores:**
+  * **10-Fold Leak-Free `StratifiedGroupKFold` CV (`t=0.500`):** `0.81560` (`+0.00046` vs. `sub7`)
+  * **Kaggle Public Leaderboard:** `0.80897` (`+0.00327` vs. `sub7`, `+0.00748` vs. `sub1` baseline)
+
+### 1. Why I Chose This Architecture
+* **Rejected Monotonic Constraints via Local CV Gatekeeping:** An initial test enforcing global `monotonic_cst` on spending columns dropped 10-fold GroupCV from `0.81514` (`sub7`) to `0.81364` because spending effects interact non-linearly with `HomePlanet` and `Deck`; that candidate was discarded before submission.
+* **Pre-Imputation Missingness Signals (`Missing_*`, `NumMissingSpend`):** Recorded binary missingness flags *before* deterministic domain imputation so trees could distinguish genuinely observed zero-spenders from reconstructed records.
+* **Multi-Seed Variance Reduction (`3 Seeds` $\times$ `10 Group Folds`):** Averaged predictions across 3 independent random seeds on 10 leak-free `StratifiedGroupKFold` splits with the decision threshold fixed at `0.500`.
+
+### 2. Key Observations & What I Learned
+* **Biggest Single-Step Public Leaderboard Jump (`+0.00327`):** Combining pre-imputation missingness indicators with multi-seed averaging lifted every individual model (`0.81571`, `0.81491`, `0.80801`) and produced a `0.80897` Public LB score—outperforming all classical and deep-learning models trained from scratch across the team.
+
+---
+
+## Master Progression Summary (`sub1` – `sub8`)
+
+| Sub | Script | Key Hypothesis & Method | Local CV | Public LB | Key Takeaway |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| **`sub1`** | `sub1_baseline_hgb.py` | 5-fold Stratified baseline `HistGradientBoosting` + structural ID parsing | `0.80812` | `0.80149` | Clean reproducible benchmark without categorical binning bugs |
+| **`sub2`** | `sub2_domain_fe.py` | Deterministic `CryoSleep`/group/deck imputation + log/share spend features | `0.81019` | `0.80360` | Domain-informed recovery outperformed generic median imputation (`+0.00211` LB) |
+| **`sub3`** | `sub3_bagging_rf_et.py` | Tree bagging (`RandomForest` + `ExtraTrees`) + permutation feature importance | `0.80536` | `0.80149` | High-variance bagging trails boosting solo, providing structural diversity |
+| **`sub4`** | `sub4_cross_ensemble.py` | Cross-paradigm blend (`HGB` + `Bagging` + `MLP`) + OOF threshold tuning | `0.81100` | `0.80500` | Combining 3 distinct model families beat every individual model (`+0.00140` LB) |
+| **`sub5`** | `sub5_domain_v2_postproc.py` | Domain FE V2 (`CabinRegion`, contrasts) + threshold search (`t=0.530`) | `0.81514` | `0.80079` | Diagnosed CV-LB divergence from random-split family leakage & cutoff tuning |
+| **`sub6`** | `sub6_groupcv_stacking.py` | Leak-free `StratifiedGroupKFold` + Level-2 `LogisticRegression` meta-stacker | `0.81318` | `0.80336` | Eliminating group leakage & cutoff tuning recovered `+0.00257` LB |
+| **`sub7`** | `sub7_pruned_10fold_gbdt.py` | Pruned domain features + 10-fold GroupKFold colsample `HGB` & `ExtraTrees` | `0.81514` | `0.80570` | Pruned features + column subsampling aligned GroupCV with a new LB best |
+| **`sub8`** | `sub8_monotonic_multiseed.py` | Pre-imputation missingness indicators + 3-seed $\times$ 10-fold GroupKFold blend | **`0.81560`** | **`0.80897`** | Missingness flags + multi-seed variance reduction achieved **`+0.00748` total LB gain** |
