@@ -37,3 +37,31 @@
   1. **Unrecovered Missing Values:** Leaving ~2% missing values unimputed forces tree splits to rely on default missing-value branches even when deterministic ship and group rules can recover exact values.
   2. **Group Splitting Across Folds:** Standard `StratifiedKFold` randomly splits individual passengers across folds, meaning members of the same travel `Group` or `Cabin` can appear in both training and validation folds—making local CV slightly optimistic compared to unseen test groups.
 * **Next Step (`sub2`):** Pure structural parsing + native histogram GBDT already achieves `0.80149` (outperforming linear and basic neural baselines). For `sub2`, I will implement **deterministic domain imputation** (exploiting `CryoSleep` zero-spend constraints and shared `Group`/`Cabin`/`Deck` relationships) and measure the exact CV and leaderboard lift.
+
+---
+
+## Submission 2 (`sub2`): Deterministic Domain Imputation & Feature Engineering
+
+* **Submission File:** `naela-domain-fe-sub2.csv`
+* **Script:** `src/sub2_domain_fe.py`
+* **Model Family:** Gradient Boosted Decision Trees (`HistGradientBoostingClassifier`, identical hyperparameters & 5-fold split to `sub1`)
+* **Scores:**
+  * **5-Fold CV Accuracy:** `0.81019` (`+0.00207` vs. `sub1`; Folds: `0.81541`, `0.80161`, `0.80736`, `0.81530`, `0.81128`)
+  * **Kaggle Public Leaderboard:** `0.80360` (`+0.00211` vs. `sub1`)
+
+### 1. Why I Chose This Experiment
+* **Controlled Ablation Design:** By holding the model architecture, hyperparameters, and 5-fold validation split constant from `sub1`, any accuracy improvement can be strictly attributed to domain-driven data cleaning and feature engineering rather than hyperparameter luck.
+* **Interpretable Domain Logic vs. Black-Box Imputation:** Instead of relying on generic statistical imputation, I exploited physical and structural rules embedded in the Spaceship Titanic dataset.
+
+### 2. Methodology & Domain Rules Implemented
+* **Deterministic Missing-Value Recovery:**
+  1. **`CryoSleep` & Child Zero-Spend Rule:** Passengers in `CryoSleep == True` or children (`Age <= 12`) are confined/restricted from luxury amenities, so missing billing fields were deterministically set to `0.0`. Conversely, passengers with `TotalSpend > 0` had missing `CryoSleep` flags set to `False`.
+  2. **Travel `Group` & `LastName` Recovery:** Passengers sharing a `Group` (`gggg`) or `LastName` almost always originate from the same planet and share cabin sides; missing `HomePlanet`, `Side`, and `Deck` values were recovered via group/surname modes.
+  3. **Deck-to-Planet Physics:** Missing `HomePlanet` values on Decks `A`, `B`, `C`, and `T` were assigned to `Europa`, while Deck `G` was assigned to `Earth`.
+* **Behavioral & Group Aggregations:**
+  * Applied `np.log1p()` transformations to `TotalSpend` and individual amenity columns to compress extreme right-skewness, plus relative spending shares (`Share_Spa`, `Share_RoomService`, etc.).
+  * Engineered `NumAmenitiesUsed`, `IsSolo`, `IsChild`, `GroupMeanSpend`, and `GroupCryoRate`.
+
+### 3. Key Observations & What I Learned
+* **Parallel CV and Leaderboard Lift:** Both 5-fold CV (`+0.00207`) and Kaggle Public LB (`+0.00211`) increased by virtually the exact same margin, confirming that domain-driven imputation reduces noise and generalizes reliably to unseen passengers.
+* **Next Step (`sub3`):** With a clean, domain-engineered feature table established, I will introduce **algorithmic diversity** by training tree-bagging models (`RandomForestClassifier` and `ExtraTreesClassifier`)—a model paradigm none of my teammates have explored—and extract feature importances for our presentation.
