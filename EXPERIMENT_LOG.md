@@ -125,3 +125,29 @@
 | **`sub2`** | `sub2_domain_fe.py` | + Deterministic domain imputation (`CryoSleep`/Group/Deck) & log-spend features | `0.81019` | `0.80360` |
 | **`sub3`** | `sub3_bagging_models.py` | Tree Bagging paradigm (`RandomForest` + `ExtraTrees`) + feature importance | `0.80536` | `0.80149` |
 | **`sub4`** | `sub4_cross_ensemble.py` | Cross-paradigm blend (`55% HGB + 25% Bagging + 20% MLP`) + threshold (`0.525`) | `0.81100` | `0.80500` |
+
+---
+
+## Submission 5 (`sub5`): Domain Feature Engineering V2 & Post-Hoc Threshold Tuning (CV-LB Divergence Diagnostic)
+
+* **Submission File:** `naela-domain-v2-postproc-sub5.csv`
+* **Script:** `src/sub5_domain_v2_postproc.py`
+* **Model Families Combined:**
+  1. **Gradient Boosting (`HistGradientBoostingClassifier`):** `50%` weight (`0.81410` solo CV)
+  2. **Tree Bagging (`35% RandomForest` + `65% ExtraTrees`):** `30%` weight (`0.80801` solo CV)
+  3. **Neural Network (`MLPClassifier` with `SimpleImputer` + `StandardScaler`):** `20%` weight (`0.80122` solo CV)
+* **Scores:**
+  * **Probability Blend 5-Fold CV (`t=0.500`):** `0.81422`
+  * **Rank-Averaged Blend 5-Fold CV (`t=0.500`):** `0.81318`
+  * **Tuned Probability Blend 5-Fold CV (`t=0.530`):** `0.81514` (`+0.00702` vs. `sub1`)
+  * **Kaggle Public Leaderboard:** `0.80079` (`-0.00421` vs. `sub4`)
+
+### 1. Why I Chose This Experiment
+* **Expanding Domain Features Across All Three Paradigms:** Instead of adopting algorithms already explored by teammates, I tested whether ship-layout chunking (`CabinRegion`), directional spending splits (`NegSpend` vs. `PosSpend`), and group-relative behavioral contrasts (`SpendDiffFromGroup`, `AgeDiffFromGroup`) would lift all three of my existing model families (`HGB`, `Bagging`, `MLP`).
+* **Post-Processing Validation Check:** Tested cabin-mate probability smoothing before submission; local CV dropped from `0.81008` to `0.80617` due to mixing noisy test predictions with ground-truth neighbors, so that step was discarded prior to exporting `sub5`.
+
+### 2. Key Observations & What I Learned (CV-LB Divergence)
+* **Local CV vs. Public Leaderboard Divergence (`0.81514` vs. `0.80079`):** Although Domain FE V2 lifted every individual model on random 5-fold CV (`HGB`: `0.81410`, `Bagging`: `0.80801`, `MLP`: `0.80122`), the public leaderboard score dropped by `0.00421` compared to `sub4` (`0.80500`). Two root causes explain this gap:
+  1. **Post-Hoc Threshold Overfitting:** Grid-searching the probability threshold up to `0.530` on out-of-fold predictions overfit the training distribution and misclassified borderline positive passengers in the balanced (`50.36% / 49.64%`) test set.
+  2. **Group Leakage in Random `StratifiedKFold`:** Adding group-contrast features (`SpendDiffFromGroup`, `AgeDiffFromGroup`) alongside raw `Group` IDs enabled trees to exploit shared family membership across random train/validation splits that do not exist for unseen test groups.
+* **Next Step (`sub6`):** Replace random `StratifiedKFold` with leak-free `StratifiedGroupKFold(groups=Group)` so travel groups stay intact, drop raw `Group` IDs and noisy `VIP` flags, keep the classification threshold fixed at `0.500`, and train a regularized Level-2 `LogisticRegression` meta-stacker.
