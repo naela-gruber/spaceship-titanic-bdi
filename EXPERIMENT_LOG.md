@@ -91,3 +91,37 @@
 * **Boosting vs. Bagging Trade-off:** Gradient Boosting (`sub2`: `0.81019` CV) outperformed Bagging (`sub3`: `0.80536` CV) by `0.00483`, confirming that sequential error correction captures finer interactions on this dataset than parallel variance reduction alone. However, `ExtraTrees` (`0.80709`) notably outperformed `RandomForest` (`0.80306`) because random split thresholds reduce overfitting on continuous IDs like `CabinNum` and `Group`.
 * **Feature Importance Validation:** Gini importance rankings confirmed that my engineered domain features accounted for 4 of the top 5 predictors (`TotalSpend`: `0.0644`, `LogTotalSpend`: `0.0626`, `Share_FoodCourt`: `0.0508`, `NumAmenitiesUsed`: `0.0505`, `HasSpent`: `0.0441`), along with `GroupMeanSpend` (`0.0292`).
 * **Next Step (`sub4`):** Even though Bagging scores slightly lower than Boosting alone, its errors are structurally uncorrelated with sequential boosting errors. For `sub4`, I will build a **cross-paradigm ensemble** combining my Domain-HGB (`sub2`), ExtraTrees/RF Bagging (`sub3`), and an `MLPClassifier` neural network, plus out-of-fold decision threshold optimization.
+
+---
+
+## Submission 4 (`sub4`): Cross-Paradigm Ensemble & Out-of-Fold Threshold Optimization
+
+* **Submission File:** `naela-cross-ensemble-sub4.csv`
+* **Script:** `src/sub4_cross_ensemble.py`
+* **Model Families Combined:**
+  1. **Gradient Boosting (`HistGradientBoostingClassifier`):** `55%` weight (`0.81019` solo CV)
+  2. **Tree Bagging (`RandomForest` + `ExtraTrees`):** `25%` weight (`0.80536` solo CV)
+  3. **Neural Network (`MLPClassifier` with `SimpleImputer` + `StandardScaler`):** `20%` weight (`0.79880` solo CV)
+* **Scores:**
+  * **Ensemble 5-Fold CV (default `0.500` cutoff):** `0.80973`
+  * **Ensemble 5-Fold CV (tuned `0.525` cutoff):** `0.81100` (`+0.00288` vs. `sub1`)
+  * **Kaggle Public Leaderboard:** `0.80500`
+
+### 1. Why I Chose This Approach
+* **True Algorithmic Diversity:** Rather than blending slight variations of the same GBDT algorithm, I combined three structurally distinct paradigms—sequential boosting (`HGB`), parallel randomized bagging (`RF + ET`), and continuous neural network hyperplanes (`MLP`)—trained on the exact same 5-fold split and domain-engineered features.
+* **Post-Processing Decision Boundary Check:** Because blended probability distributions from differently calibrated models can shift slightly around `0.50`, testing decision thresholds (`0.470` to `0.530`) on out-of-fold validation predictions verifies whether a tighter cutoff improves classification accuracy.
+
+### 2. Key Observations & What I Learned
+* **Tabular Paradigm Hierarchy:** On structured tabular data (~8.7k rows), Gradient Boosting (`0.81019`) outperformed Tree Bagging (`0.80536`), which in turn outperformed a standard Neural Network (`0.79880`) even after median imputation and `StandardScaler` normalization.
+* **Threshold Sensitivity & Overfitting Awareness:** Shifting the probability threshold from `0.500` to `0.525` boosted 5-fold CV from `0.80973` to `0.81100`. Comparing the Public Leaderboard score against `sub2` (`0.80360`) also serves as a practical check on whether post-hoc threshold tuning generalizes or slightly overfits validation folds.
+
+---
+
+## Summary Progression Table (For Presentation Slides)
+
+| Run | Script | Approach & Key Addition | 5-Fold CV | Kaggle Public LB |
+| :--- | :--- | :--- | :---: | :---: |
+| **`sub1`** | `sub1_baseline.py` | Baseline `HistGradientBoosting` + parsed `Cabin`, `GroupSize`, `TotalSpend` | `0.80812` | `0.80149` |
+| **`sub2`** | `sub2_domain_fe.py` | + Deterministic domain imputation (`CryoSleep`/Group/Deck) & log-spend features | `0.81019` | `0.80360` |
+| **`sub3`** | `sub3_bagging_models.py` | Tree Bagging paradigm (`RandomForest` + `ExtraTrees`) + feature importance | `0.80536` | `0.80149` |
+| **`sub4`** | `sub4_cross_ensemble.py` | Cross-paradigm blend (`55% HGB + 25% Bagging + 20% MLP`) + threshold (`0.525`) | `0.81100` | `[SUB4 LB]` |
