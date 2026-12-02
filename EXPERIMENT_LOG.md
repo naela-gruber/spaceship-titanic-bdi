@@ -124,4 +124,4 @@
 | **`sub1`** | `sub1_baseline.py` | Baseline `HistGradientBoosting` + parsed `Cabin`, `GroupSize`, `TotalSpend` | `0.80812` | `0.80149` |
 | **`sub2`** | `sub2_domain_fe.py` | + Deterministic domain imputation (`CryoSleep`/Group/Deck) & log-spend features | `0.81019` | `0.80360` |
 | **`sub3`** | `sub3_bagging_models.py` | Tree Bagging paradigm (`RandomForest` + `ExtraTrees`) + feature importance | `0.80536` | `0.80149` |
-| **`sub4`** | `sub4_cross_ensemble.py` | Cross-paradigm blend (`55% HGB + 25% Bagging + 20% MLP`) + threshold (`0.525`) | `0.81100` | `[SUB4 LB]` |
+| **`sub4`** | `sub4_cross_ensemble.py` | Cross-paradigm blend (`55% HGB + 25% Bagging + 20% MLP`) + threshold (`0.525`) | `0.81100` | `0.80500` |
