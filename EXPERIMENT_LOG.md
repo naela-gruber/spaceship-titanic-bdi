@@ -65,3 +65,29 @@
 ### 3. Key Observations & What I Learned
 * **Parallel CV and Leaderboard Lift:** Both 5-fold CV (`+0.00207`) and Kaggle Public LB (`+0.00211`) increased by virtually the exact same margin, confirming that domain-driven imputation reduces noise and generalizes reliably to unseen passengers.
 * **Next Step (`sub3`):** With a clean, domain-engineered feature table established, I will introduce **algorithmic diversity** by training tree-bagging models (`RandomForestClassifier` and `ExtraTreesClassifier`)—a model paradigm none of my teammates have explored—and extract feature importances for our presentation.
+
+---
+
+## Submission 3 (`sub3`): Tree Bagging Paradigm (Random Forest + ExtraTrees) & Feature Importance Analysis
+
+* **Submission File:** `naela-bagging-rf-et-sub3.csv`
+* **Script:** `src/sub3_bagging_models.py`
+* **Model Family:** Bagged Decision Trees (`RandomForestClassifier` + `ExtraTreesClassifier`, 50/50 probability blend)
+* **Scores:**
+  * **Random Forest 5-Fold CV:** `0.80306`
+  * **ExtraTrees 5-Fold CV:** `0.80709`
+  * **Bagging Blend 5-Fold CV:** `0.80536` (Folds: `0.81196`, `0.79413`, `0.80966`, `0.81185`, `0.79919`)
+  * **Kaggle Public Leaderboard:** `0.80149`
+
+### 1. Why I Chose This Model Family
+* **Untapped Model Paradigm on Our Team:** My teammates explored boosting (`XGBoost`, `CatBoost`, `HistGradientBoosting`) and neural/kernel methods (`MLP`, `SVM`, `TabPFN`, `TabICL`), leaving parallel tree bagging unexplored.
+* **Variance Reduction & Interpretability:** Unlike boosting (which builds trees sequentially to fit residuals), Random Forest and ExtraTrees train 500 independent trees in parallel on bootstrapped subsets, reducing variance and providing clean Gini feature importance rankings for our presentation.
+
+### 2. Methodology & Leakage Control
+* **In-Fold Median Imputation:** Because scikit-learn's `RandomForest` and `ExtraTrees` do not accept `NaN` values in continuous columns (`CabinNum`), a `SimpleImputer(strategy="median")` was fit strictly inside each training fold before transforming validation and test splits.
+* **Randomized Split Thresholds (`ExtraTrees`):** Combined standard `RandomForestClassifier` (`max_depth=14`) with `ExtraTreesClassifier` (`max_depth=16`), which selects split cut-points randomly rather than greedily to further regularize continuous features.
+
+### 3. Key Observations & What I Learned
+* **Boosting vs. Bagging Trade-off:** Gradient Boosting (`sub2`: `0.81019` CV) outperformed Bagging (`sub3`: `0.80536` CV) by `0.00483`, confirming that sequential error correction captures finer interactions on this dataset than parallel variance reduction alone. However, `ExtraTrees` (`0.80709`) notably outperformed `RandomForest` (`0.80306`) because random split thresholds reduce overfitting on continuous IDs like `CabinNum` and `Group`.
+* **Feature Importance Validation:** Gini importance rankings confirmed that my engineered domain features accounted for 4 of the top 5 predictors (`TotalSpend`: `0.0644`, `LogTotalSpend`: `0.0626`, `Share_FoodCourt`: `0.0508`, `NumAmenitiesUsed`: `0.0505`, `HasSpent`: `0.0441`), along with `GroupMeanSpend` (`0.0292`).
+* **Next Step (`sub4`):** Even though Bagging scores slightly lower than Boosting alone, its errors are structurally uncorrelated with sequential boosting errors. For `sub4`, I will build a **cross-paradigm ensemble** combining my Domain-HGB (`sub2`), ExtraTrees/RF Bagging (`sub3`), and an `MLPClassifier` neural network, plus out-of-fold decision threshold optimization.
